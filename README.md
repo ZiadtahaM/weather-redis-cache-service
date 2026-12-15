@@ -1,36 +1,22 @@
-# Weather Redis Cache Service: Low-Latency Telemetry Backend
+# Weather cache service
 
-Scalable weather aggregation service built with TypeScript, Express.js, and Redis caching to prevent third-party rate limit exhaustion and deliver sub-millisecond response times.
+A 48-line Express server that streams weather for a city and caches the upstream answer in Redis, so repeated requests do not hit the third-party API again.
 
-```mermaid
-graph TD
-    Client[Client Application] --> API[Express TypeScript Server]
-    API --> CacheCheck{Redis Cache Hit?}
-    CacheCheck -->|Yes: Return Data| Client
-    CacheCheck -->|No: Cache Miss| External[Upstream Meteorological API]
-    External --> CacheStore[Store in Redis with TTL]
-    CacheStore --> Client
-```
+## What is in here
 
-## Architecture & Cache Strategy
+- `server.ts` - the whole service: one `/weather/stream` endpoint, an `ioredis` client, and an `axios` call upstream.
+- `index.html`, `showcase.html` - a small terminal-style page for looking at the stream by hand.
+- `package.json` - `express`, `ioredis`, `axios`, `cors`, `dotenv`.
 
-- **Cache-Aside Pattern**: Incoming requests evaluate key `weather:{city}` in Redis. On cache hit, serialized JSON is returned directly without external I/O.
-- **Bounded Expiration**: All cached weather payloads carry explicit TTL policies (e.g. 15 minutes) to ensure forecast freshness.
-- **Network Resilience**: Upstream HTTP requests are managed via Axios with explicit timeout ceilings and retry safeguards.
+## What it does
 
-## Technology Stack
+On a request, it reads `weather:<city>` from Redis; on a miss it calls the upstream weather API and writes the answer back with a 10-minute TTL (`setex`). The response is streamed and marked `Cache-Control: no-cache`.
 
-- **Runtime**: Node.js, TypeScript 5+
-- **Framework**: Express.js
-- **Caching**: Redis via `ioredis`
-- **HTTP Client**: Axios
+## What it is not
 
-## Running Locally
+- Not a deployed service and not benchmarked: there are no tests, no CI, and no measured latency figures. The earlier README claimed "sub-millisecond response times"; nothing here measures that, so the claim is gone.
+- No rate limiting, no auth, and no fallback when Redis is unreachable.
 
-```bash
-# Install dependencies
-npm install
+## Running it
 
-# Start development server with ts-node
-npm start
-```
+`npm install`, set `REDIS_URL` (defaults to `redis://localhost:6379`), then `npm start`.
